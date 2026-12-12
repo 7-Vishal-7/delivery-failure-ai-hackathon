@@ -51,6 +51,8 @@ class WorkflowTests(unittest.TestCase):
     def test_create_validates_fields_and_allocates_unique_ids(self):
         with self.assertRaisesRegex(ValueError, "Order Number"):
             self.store.create("Analyst", {**self.data, "order_number": " "})
+        with self.assertRaisesRegex(ValueError, "checkbox"):
+            self.store.create("Analyst", {**self.data, "customer_confirmed": "false"})
         first = self.create()
         second = self.create()
         self.assertRegex(first, r"^DFC-\d{9}$")
@@ -63,6 +65,8 @@ class WorkflowTests(unittest.TestCase):
         self.store.edit(*args, {**self.data, "failure_reason": REASONS[2]})
         with self.assertRaisesRegex(ValueError, "changed"):
             self.store.edit(*args, self.data)
+        with self.assertRaisesRegex(ValueError, "revision"):
+            self.store.edit("Analyst", case_id, None, self.data)
         event = next(event for event in self.events(case_id) if event["event"] == "Field Updated")
         self.assertEqual(json.loads(event["detail"]), {
             "field": "Failure Reason", "old": REASONS[0], "new": REASONS[2],
@@ -132,6 +136,17 @@ class WorkflowTests(unittest.TestCase):
                 con.execute("DELETE FROM audit")
             with self.assertRaisesRegex(sqlite3.IntegrityError, "append-only"):
                 con.execute("UPDATE audit SET event = 'altered'")
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "append-only"):
+                con.execute("INSERT OR REPLACE INTO audit SELECT * FROM audit WHERE id = 1")
+
+    def test_return_reason_prevents_reattempt_even_after_checklist_passes(self):
+        self.data["failure_reason"] = REASONS[7]
+        self.create()
+        self.store.save_checklist(*self.args(), CHECKLIST)
+        self.assertFalse(eligible(self.get()))
+        with self.assertRaisesRegex(ValueError, "eligible case"):
+            self.store.schedule(*self.args(), "Coordinator", date.today())
+        self.store.transition(*self.args(), "Returned to Warehouse")
 
     @patch.dict(os.environ, {"DELIVERY_OLLAMA_MODEL": ""})
     def test_customer_draft_excludes_internal_fields_and_saves_only_after_review(self):
@@ -165,3 +180,10 @@ class WorkflowTests(unittest.TestCase):
             fallback = generate(self.get(), "summary")
         self.assertEqual(fallback.source, "Offline template (model unavailable)")
         self.assertIn("Checklist Status", fallback.text)
+
+    @patch.dict(os.environ, {"DELIVERY_OLLAMA_MODEL": "example:cloud"})
+    def test_cloud_model_name_uses_template(self):
+        self.create()
+        with patch("backend.drafts.HTTPConnection") as factory:
+            self.assertIn("Offline template", generate(self.get(), "summary").source)
+        factory.assert_not_called()

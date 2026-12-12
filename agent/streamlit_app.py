@@ -104,9 +104,12 @@ def workflow_tab(store, case, actor, args, editable, reattempts):
     st.subheader("Exceptions")
     flags = blockers(case)
     if not flags:
-        message = "No active exceptions — case is eligible for reattempt." if eligible(case) else (
-            "No active exceptions. Complete the checklist before scheduling."
-        )
+        if case["details"]["failure_reason"] == REASONS[7]:
+            message = "Route this case to the warehouse."
+        elif eligible(case):
+            message = "No active exceptions — case is eligible for reattempt."
+        else:
+            message = "No active exceptions. Complete the checklist before scheduling."
         st.info(message)
     for key in flags:
         st.warning(EXCEPTIONS[key])

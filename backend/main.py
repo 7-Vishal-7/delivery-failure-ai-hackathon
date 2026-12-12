@@ -62,10 +62,22 @@ DRAFT_EVENTS = {
 
 
 def validated_details(values):
-    details = {
-        key: bool(values.get(key)) if key in BOOL_FIELDS else str(values.get(key) or "").strip()
-        for key in FIELD_LABELS
-    }
+    details = {}
+    for key, label in FIELD_LABELS.items():
+        value = values.get(key)
+        if key in BOOL_FIELDS:
+            if value is not None and not isinstance(value, bool):
+                raise ValueError(f"{label} must be a checkbox value.")
+            details[key] = value is True
+            continue
+        if key == "attempt_date" and isinstance(value, date):
+            value = value.isoformat()
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{label} must be text.")
+        details[key] = (value or "").strip()
+        maximum = 1500 if key in ("delivery_address", "courier_remarks", "response") else 250
+        if len(details[key]) > maximum:
+            raise ValueError(f"{label} must be at most {maximum} characters.")
     for key in REQUIRED:
         if not details[key]:
             raise ValueError(f"{FIELD_LABELS[key]} is required.")
@@ -94,7 +106,11 @@ def blockers(case):
 
 
 def eligible(case):
-    return set(case["checklist"]) == set(CHECKLIST) and not blockers(case)
+    return (
+        case["details"]["failure_reason"] != REASONS[7]
+        and set(case["checklist"]) == set(CHECKLIST)
+        and not blockers(case)
+    )
 
 
 def checklist_result(case):
@@ -123,8 +139,7 @@ class Store:
         con.row_factory = sqlite3.Row
         try:
             con.execute("PRAGMA foreign_keys = ON")
-            if write:
-                con.execute("BEGIN IMMEDIATE")
+            con.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             with con:
                 yield con
         finally:
@@ -175,6 +190,8 @@ class Store:
     @contextmanager
     def change(self, actor, case_id, revision, allowed=ROLES):
         self.permit(actor, allowed)
+        if type(revision) is not int or revision < 0:
+            raise ValueError("A current case revision is required.")
         with self.transaction(write=True) as con:
             case = self.load(con, actor, case_id, revision)
             before = set(blockers(case))
@@ -246,7 +263,7 @@ class Store:
             raise ValueError("Choose an owner and a date today or later.")
         with self.change(actor, case_id, revision, ("Analyst", "Coordinator")) as (con, case):
             if case["status"] not in STATUSES[:3] + ("Reattempt Completed",) or not eligible(case):
-                raise ValueError("Scheduling requires a passed checklist and zero active exceptions.")
+                raise ValueError("Scheduling requires an eligible case, a passed checklist and zero active exceptions.")
             con.execute(
                 "INSERT INTO reattempts (case_id, owner, due, status) VALUES (?, ?, ?, 'scheduled')",
                 (case_id, owner, due.isoformat()),

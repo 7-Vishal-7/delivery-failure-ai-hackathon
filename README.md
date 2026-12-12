@@ -1,5 +1,7 @@
 # Delivery Failure Coordination
 
+[![Demo tests](https://github.com/7-Vishal-7/delivery-failure-ai-hackathon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/7-Vishal-7/delivery-failure-ai-hackathon/actions/workflows/ci.yml)
+
 A local operations demo for tracking failed retail deliveries from case intake to reattempt, resolution, and closure. It uses Python, Streamlit, and SQLite. A local Ollama model is optional.
 
 The original repository supplied the [business requirements](docs/BRD.md), [functional requirements](docs/FRD.md), [story decomposition](docs/SSD.md), [module specifications](docs/specs), and [sample CSVs](database/sample_data). The runnable application, tests, CI, and implementation documentation in this pull request are AI-assisted follow-on work.
@@ -22,7 +24,7 @@ Open the loopback address that Streamlit prints. The first run imports ten relat
 
 ## Optional local model
 
-Templates work offline by default. To enable local rewriting, install and run Ollama locally, download a model that fits your hardware, and set `DELIVERY_OLLAMA_MODEL` to its exact name before starting Streamlit. The app uses the loopback [Ollama generate endpoint](https://docs.ollama.com/api/generate) and falls back to templates when the model is unavailable. Scheduling decisions use the case rules. Review every draft before saving.
+Templates work offline by default. To enable rewriting, run Ollama locally with cloud features disabled (`OLLAMA_NO_CLOUD=1`), download a local model that fits your hardware, and set `DELIVERY_OLLAMA_MODEL` to its exact name before starting Streamlit. The app uses the loopback [Ollama generate endpoint](https://docs.ollama.com/api/generate) and falls back to templates when the model is unavailable. Scheduling decisions use the case rules. Review every draft before saving.
 
 ## Tests and scope
 

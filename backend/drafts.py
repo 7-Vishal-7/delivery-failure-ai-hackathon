@@ -119,7 +119,8 @@ def generate(case, kind, recipient=""):
         raise ValueError("Unsupported drafting action.")
     text = template(case, kind, recipient)
     model = os.environ.get("DELIVERY_OLLAMA_MODEL", "").strip()
-    result = local_rewrite(model, text) if model and kind != "next_action" else None
+    local_model = model and not model.lower().endswith((":cloud", "-cloud"))
+    result = local_rewrite(model, text) if local_model and kind != "next_action" else None
     source = "Local model" if result else "Offline template"
     if model and result is None and kind != "next_action":
         source = "Offline template (model unavailable)"
