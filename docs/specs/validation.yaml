@@ -1,0 +1,20 @@
+spec_id: SPEC-02
+module: Reattempt Validation
+checklist:
+  - Customer Contact Available
+  - Address Completeness Checked
+  - Courier Remarks Captured
+  - Reattempt Eligibility Confirmed
+  - Next Action Selected
+outcomes: [Pass, Partial, Fail]
+exceptions:
+  - Missing Customer Contact
+  - Incomplete Address
+  - Unclear Courier Remarks
+  - Reattempt Limit Reached
+  - Damaged Package Photo Not Available
+  - Customer Confirmation Pending
+rules:
+  - Scheduling requires all five checks and no active exceptions.
+  - Acknowledgement is recorded without clearing the underlying blocker.
+  - The demo allows two completed reattempts.

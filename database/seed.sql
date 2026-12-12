@@ -1,0 +1,2 @@
+-- Run the CSV loader in backend/main.py to seed this schema.
+-- It validates fixture relationships and replaces identifying fields before insertion.
